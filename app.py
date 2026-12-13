@@ -64,15 +64,19 @@ st.markdown("""
 }
 
 * {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
     -webkit-font-smoothing: antialiased !important;
     -moz-osx-font-smoothing: grayscale !important;
     text-rendering: optimizeLegibility !important;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11' !important;
 }
 
-html, body, [class*="css"], .stApp, .stMarkdown, p, span, div, h1, h2, h3, h4, h5, h6, button, input {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+html, body, .stApp, .stMarkdown, p, span:not([data-testid="stIconMaterial"]):not([class*="material-symbols"]), div, h1, h2, h3, h4, h5, h6, button, input, select, textarea, label, td, th {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+[data-testid="stIconMaterial"], [class*="material-symbols"] {
+    font-family: 'Material Symbols Rounded', 'Material Symbols Outlined', sans-serif !important;
+    font-feature-settings: 'liga' !important;
 }
 
 .stApp {
