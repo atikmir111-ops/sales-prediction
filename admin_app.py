@@ -1,8 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta, timezone
 import hmac
 import html
 import os
 from typing import Any, Dict, List, Optional
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:
+    ZoneInfo = None  # type: ignore[assignment]
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -469,11 +474,34 @@ div[class*="st-key-admin_card_"] {
 """)
 
 
+_DEFAULT_IST_TZ = timezone(timedelta(hours=5, minutes=30))
+
+
+def _get_display_timezone():
+    """Resolve the viewer's browser timezone via Streamlit context, defaulting to IST."""
+    try:
+        tz_name = st.context.timezone
+        if tz_name and ZoneInfo is not None:
+            return ZoneInfo(tz_name)
+    except Exception:
+        pass
+    try:
+        tz_offset = st.context.timezone_offset
+        if tz_offset is not None:
+            return timezone(-timedelta(minutes=int(tz_offset)))
+    except Exception:
+        pass
+    return _DEFAULT_IST_TZ
+
+
 def _format_ts(val: Any) -> str:
     if val is None:
         return "—"
     if hasattr(val, "astimezone"):
-        return val.astimezone().strftime("%d %b %Y, %I:%M %p")
+        dt = val
+        if getattr(dt, "tzinfo", None) is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(_get_display_timezone()).strftime("%d %b %Y, %I:%M %p")
     if hasattr(val, "strftime"):
         return val.strftime("%d %b %Y, %I:%M %p")
     return str(val)
