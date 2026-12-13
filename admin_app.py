@@ -17,6 +17,7 @@ from firebase_auth import (
     inject_auth_split_styles,
     inject_global_loader_styles,
     render_auth_visual_panel,
+    restore_session_from_browser,
     restore_session_from_cookie,
     revoke_session_token,
     sign_in_with_email,
@@ -77,7 +78,9 @@ header[data-testid="stHeader"] { background: transparent !important; }
 #MainMenu, footer { visibility: hidden; height: 0; }
 
 /* Hide zero-height auth cookie helper iframe without blocking script execution */
-div[data-testid="stElementContainer"]:has(iframe[height="0"]) {
+div[data-testid="stElementContainer"]:has(iframe[height="0"]),
+div[data-testid="stElementContainer"]:has(iframe[src*="spd_auth_storage"]),
+div[data-testid="stElementContainer"]:has(iframe[title*="spd_auth_storage"]) {
     position: absolute !important;
     width: 0 !important;
     height: 0 !important;
@@ -622,7 +625,7 @@ admin_cfg = _get_admin_config()
 current_admin = st.session_state.get("admin_user")
 
 if not current_admin and not st.session_state.get("_clear_admin_cookie"):
-    restored = restore_session_from_cookie(ADMIN_COOKIE_NAME)
+    restored, found_stale = restore_session_from_browser(ADMIN_COOKIE_NAME)
     if restored is not None:
         payload, restored_token = restored
         restored_admin = payload.get("admin_user")
@@ -630,6 +633,9 @@ if not current_admin and not st.session_state.get("_clear_admin_cookie"):
             current_admin = str(restored_admin)
             st.session_state.admin_user = current_admin
             st.session_state._admin_auth_token = restored_token
+            st.session_state._sync_admin_cookie = True
+    elif found_stale:
+        st.session_state["_clear_admin_cookie"] = True
 
 if current_admin:
     is_passcode_admin = current_admin == "Admin (Passcode)"

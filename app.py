@@ -18,6 +18,7 @@ from firebase_auth import (
     inject_auth_split_styles,
     inject_global_loader_styles,
     render_auth_visual_panel,
+    restore_session_from_browser,
     restore_session_from_cookie,
     revoke_session_token,
     sign_in_with_email,
@@ -99,7 +100,9 @@ header[data-testid="stHeader"] {
 }
 
 /* Hide zero-height auth cookie helper iframe without blocking script execution */
-div[data-testid="stElementContainer"]:has(iframe[height="0"]) {
+div[data-testid="stElementContainer"]:has(iframe[height="0"]),
+div[data-testid="stElementContainer"]:has(iframe[src*="spd_auth_storage"]),
+div[data-testid="stElementContainer"]:has(iframe[title*="spd_auth_storage"]) {
     position: absolute !important;
     width: 0 !important;
     height: 0 !important;
@@ -1056,11 +1059,14 @@ def render_auth_screen():
 # ------------------------------ Authentication Gate ------------------------------
 auth_user = st.session_state.get("auth_user")
 if auth_user is None and not st.session_state.get("_clear_auth_cookie"):
-    restored = restore_session_from_cookie(CUSTOMER_COOKIE_NAME)
+    restored, found_stale = restore_session_from_browser(CUSTOMER_COOKIE_NAME)
     if restored is not None:
         auth_user, restored_token = restored
         st.session_state.auth_user = auth_user
         st.session_state._auth_token = restored_token
+        st.session_state._sync_auth_cookie = True
+    elif found_stale:
+        st.session_state["_clear_auth_cookie"] = True
 
 if auth_user is None:
     render_auth_screen()

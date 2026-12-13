@@ -245,6 +245,13 @@ def revoke_session_token(token: Optional[str]) -> None:
         _revoked_session_jtis().add(str(body["jti"]))
 
 
+_AUTH_STORAGE_DIR = Path(__file__).resolve().parent / "auth_storage"
+_auth_storage_component = components.declare_component(
+    "spd_auth_storage",
+    path=str(_AUTH_STORAGE_DIR),
+)
+
+
 def get_cookie_value(cookie_name: str) -> Optional[str]:
     """Read a cookie from the current Streamlit request context."""
     try:
@@ -263,35 +270,55 @@ def restore_session_from_cookie(cookie_name: str) -> Optional[Tuple[Dict[str, An
     return data, token
 
 
+def restore_session_from_browser(
+    cookie_name: str,
+) -> Tuple[Optional[Tuple[Dict[str, Any], str]], bool]:
+    """Read and verify a persisted session token from browser cookie or localStorage."""
+    cookie_restored = restore_session_from_cookie(cookie_name)
+    if cookie_restored is not None:
+        return cookie_restored, False
+
+    stored_token = _auth_storage_component(
+        action="get",
+        storage_key=cookie_name,
+        token=None,
+        ttl=0,
+        default=None,
+        key=f"spd_storage_get_{cookie_name}",
+    )
+    if not stored_token or not isinstance(stored_token, str):
+        return None, False
+
+    data = verify_session_token(stored_token)
+    if data is None:
+        return None, True
+    return (data, stored_token), False
+
+
 def sync_browser_cookie(
     cookie_name: str,
     token: Optional[str],
     max_age_seconds: int = DEFAULT_SESSION_TTL_SECONDS,
 ) -> None:
-    """Set or clear a SameSite=Lax browser cookie on the parent document."""
+    """Persist or clear a session token in both browser localStorage and cookies."""
     if token:
-        cookie_str = f"{cookie_name}={token}; max-age={int(max_age_seconds)}; path=/; SameSite=Lax"
-    else:
-        cookie_str = (
-            f"{cookie_name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/; SameSite=Lax"
+        _auth_storage_component(
+            action="set",
+            storage_key=cookie_name,
+            token=token,
+            ttl=int(max_age_seconds),
+            default=None,
+            key=f"spd_storage_set_{cookie_name}",
         )
-
-    cookie_js = json.dumps(cookie_str)
-    components.html(
-        f"""
-        <script>
-        (function() {{
-            var c = {cookie_js};
-            try {{
-                window.parent.document.cookie = c;
-            }} catch (e) {{
-                document.cookie = c;
-            }}
-        }})();
-        </script>
-        """,
-        height=0,
-    )
+    else:
+        _auth_storage_component(
+            action="clear",
+            storage_key=cookie_name,
+            token=None,
+            ttl=0,
+            default=None,
+            key=f"spd_storage_clear_{cookie_name}",
+        )
 
 
 # ------------------------------ Shared Split-Screen Auth UI & Brand Assets ------------------------------

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Session Storage</title>
+</head>
+<body style="margin:0;padding:0;overflow:hidden;background:transparent;">
+<script>
+(function () {
+  var COMPONENT_READY = "streamlit:componentReady";
+  var SET_COMPONENT_VALUE = "streamlit:setComponentValue";
+  var SET_FRAME_HEIGHT = "streamlit:setFrameHeight";
+  var RENDER_EVENT = "streamlit:render";
+
+  var lastSentKey = null;
+  var lastSentVal = null;
+
+  function postToParent(payload) {
+    window.parent.postMessage(
+      Object.assign({ isStreamlitMessage: true }, payload),
+      "*"
+    );
+  }
+
+  function getStorages() {
+    var storages = [];
+    try {
+      if (window.parent && window.parent !== window && window.parent.localStorage) {
+        storages.push(window.parent.localStorage);
+      }
+    } catch (e) {}
+    try {
+      if (window.localStorage && storages.indexOf(window.localStorage) === -1) {
+        storages.push(window.localStorage);
+      }
+    } catch (e) {}
+    return storages;
+  }
+
+  function isHttps() {
+    try {
+      return window.location.protocol === "https:" || window.parent.location.protocol === "https:";
+    } catch (e) {
+      return window.location.protocol === "https:";
+    }
+  }
+
+  function writeCookie(cookieStr) {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.document.cookie = cookieStr;
+      }
+    } catch (e) {}
+    try {
+      document.cookie = cookieStr;
+    } catch (e) {}
+  }
+
+  function readCookieFromDoc(doc, name) {
+    try {
+      var raw = doc && doc.cookie ? doc.cookie : "";
+      if (!raw) return null;
+      var parts = raw.split(";");
+      var prefix = name + "=";
+      for (var i = 0; i < parts.length; i++) {
+        var item = parts[i].trim();
+        if (item.indexOf(prefix) === 0) {
+          return item.substring(prefix.length);
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function readToken(key) {
+    var storages = getStorages();
+    for (var i = 0; i < storages.length; i++) {
+      try {
+        var v = storages[i].getItem(key);
+        if (v) return v;
+      } catch (e) {}
+    }
+    try {
+      if (window.parent && window.parent !== window) {
+        var pc = readCookieFromDoc(window.parent.document, key);
+        if (pc) return pc;
+      }
+    } catch (e) {}
+    return readCookieFromDoc(document, key);
+  }
+
+  function setToken(key, token, ttl) {
+    if (!key || !token) return;
+    var storages = getStorages();
+    for (var i = 0; i < storages.length; i++) {
+      try {
+        storages[i].setItem(key, token);
+      } catch (e) {}
+    }
+    var maxAge = parseInt(ttl || 2592000, 10);
+    if (isHttps()) {
+      writeCookie(key + "=" + token + "; max-age=" + maxAge + "; path=/; SameSite=None; Secure");
+      writeCookie(key + "=" + token + "; max-age=" + maxAge + "; path=/; SameSite=Lax; Secure");
+    } else {
+      writeCookie(key + "=" + token + "; max-age=" + maxAge + "; path=/; SameSite=Lax");
+    }
+  }
+
+  function clearToken(key) {
+    if (!key) return;
+    var storages = getStorages();
+    for (var i = 0; i < storages.length; i++) {
+      try {
+        storages[i].removeItem(key);
+      } catch (e) {}
+    }
+    var expired = "expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/";
+    writeCookie(key + "=; " + expired + "; SameSite=Lax");
+    if (isHttps()) {
+      writeCookie(key + "=; " + expired + "; SameSite=None; Secure");
+    }
+    lastSentKey = null;
+    lastSentVal = null;
+  }
+
+  window.addEventListener("message", function (event) {
+    if (!event.data || event.data.type !== RENDER_EVENT) return;
+    var args = event.data.args || {};
+    var action = args.action;
+    var key = args.storage_key || args.key;
+
+    if (action === "set") {
+      setToken(key, args.token, args.ttl);
+    } else if (action === "clear") {
+      clearToken(key);
+    } else if (action === "get") {
+      var val = readToken(key);
+      if (val && (lastSentKey !== key || lastSentVal !== val)) {
+        lastSentKey = key;
+        lastSentVal = val;
+        postToParent({
+          type: SET_COMPONENT_VALUE,
+          value: val,
+          dataType: "json"
+        });
+      }
+    }
+
+    postToParent({ type: SET_FRAME_HEIGHT, height: 0 });
+  });
+
+  postToParent({ type: COMPONENT_READY, apiVersion: 1 });
+  postToParent({ type: SET_FRAME_HEIGHT, height: 0 });
+})();
+</script>
+</body>
+</html>
