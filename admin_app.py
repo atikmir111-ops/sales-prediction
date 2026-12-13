@@ -437,6 +437,7 @@ div[class*="st-key-admin_card_"] {
     font-weight: 600;
 }
 .pill-green { background: #ecfdf5; color: #059669; border: 1px solid #bbf7d0; }
+.pill-red { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
 .pill-blue { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
 .pill-gray { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
 
@@ -1259,7 +1260,12 @@ elif active_tab == "Sales & Forecasts":
                 prev = html.escape(_format_money(item.get("previous_sales")))
                 pct = item.get("expected_change_pct")
                 pct_str = f"{float(pct):+.1f}%" if pct is not None else "—"
-                pct_cls = "pill-green" if (pct is not None and float(pct) >= 0) else "pill-gray"
+                if pct is None:
+                    pct_cls = "pill-gray"
+                elif float(pct) < 0:
+                    pct_cls = "pill-red"
+                else:
+                    pct_cls = "pill-green"
                 ts = html.escape(_format_ts(item.get("created_at")))
                 fc_html += (
                     "<tr>"

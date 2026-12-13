@@ -272,6 +272,10 @@ div.st-key-sales_records_card {
     color: var(--green) !important;
     font-weight: 600 !important;
 }
+.kpi-sub.red {
+    color: #dc2626 !important;
+    font-weight: 600 !important;
+}
 
 /* Section Titles matching user image */
 .section-title {
@@ -366,6 +370,10 @@ div.st-key-sales_records_card {
 }
 .pred-side-value.green-text {
     color: #0ba56a !important;
+    font-size: 15px !important;
+}
+.pred-side-value.red-text {
+    color: #dc2626 !important;
     font-size: 15px !important;
 }
 
@@ -1286,7 +1294,7 @@ with kpi_cols[3]:
         </span>
       </div>
       <div class="kpi-value">{money(forecast) if len(df) else '—'}</div>
-      <div class="kpi-sub green">{f'↗ {abs(change):.0f}% {"above" if change >= 0 else "below"} {html.escape(str(last_full))}' if len(df) else 'Waiting for sales upload'}</div>
+      <div class="kpi-sub {'green' if change >= 0 else 'red'}">{f'{"↗" if change >= 0 else "↘"} {abs(change):.0f}% {"above" if change >= 0 else "below"} {html.escape(str(last_full))}' if len(df) else 'Waiting for sales upload'}</div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1400,7 +1408,7 @@ with row2_col2:
             </div>
             <div class="pred-right">
               <div class="pred-side-label">Expected Change</div>
-              <div class="pred-side-value {'green-text' if change >= 0 and len(df) else ''}">
+              <div class="pred-side-value {('green-text' if change >= 0 else 'red-text') if len(df) else ''}">
                 {f"{'↑ +' if change >= 0 else '↓ -'}{abs(change):.0f}%" if len(df) else '—'}
               </div>
             </div>
